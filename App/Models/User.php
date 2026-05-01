@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use \Core\Model;
+use PDO;
 
 class User extends Model
 {
@@ -45,13 +46,20 @@ class User extends Model
     {
         $db = static::getDB();
 
-        $success = $db
+        $query = $db
             ->prepare(<<< SQL
                 INSERT INTO `users`
                     (`firstname`, `lastname`, `mailAddress`, `password`)
                 VALUES
-                    ('{$model['firstname']}', '{$model['lastname']}', '{$model['mailAddress']}', '{$model['password']}');
-                SQL)
+                    (:firstname, :lastname, :mailAddress, :password);
+                SQL);
+
+        $query->bindParam("firstname", $model['firstname'], PDO::PARAM_STR);
+        $query->bindParam("lastname", $model['lastname'], PDO::PARAM_STR);
+        $query->bindParam("mailAddress", $model['mailAddress'], PDO::PARAM_STR);
+        $query->bindParam("password", $model['password'], PDO::PARAM_STR);
+
+        $success = $query
             ->execute();
 
         return $success;
@@ -81,13 +89,15 @@ class User extends Model
     {
         $db = static::getDB();
 
-        $success = $db
-            ->prepare(<<< SQL
+        $query = $db->prepare(<<< SQL
                 DELETE FROM `users`
-                WHERE `id` = {$model['id']}
+                WHERE `id` = :id
                 LIMIT 1;
-                SQL)
-            ->execute();
+                SQL);
+
+        $query->bindParam("id", $model['id'], PDO::PARAM_INT);
+
+        $success = $query->execute();
 
         return $success;
     }
@@ -110,13 +120,11 @@ class User extends Model
     {
         $db = static::getDB();
 
-        $model = $db
-            ->query(self::QUERY_SELECT . <<< SQL
-                WHERE `mailAddress`= '{$mailAddress}'
-                AND `password`= '{$password}'
-                LIMIT 1;
-                SQL)
-            ->fetch() ?: null;
+        $query = $db->prepare(self::QUERY_SELECT . "WHERE `mailAddress`= :mail AND `password`= :passwd LIMIT 1");
+        $query->bindParam("mail", $mailAddress, PDO::PARAM_STR);
+        $query->bindParam("passwd", $password, PDO::PARAM_STR);
+
+        $model = $query->execute() ?: null;
 
         return $model;
     }
